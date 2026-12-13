@@ -97,6 +97,7 @@ def _resolve_recipient(session: Session, keys: list[str], group_name: str | None
 class ParsedForm:
     values: dict          # as typed, for redisplay on error
     photo_id: str | None  # newly uploaded photo to attach
+    copy_photos: list[str]  # a duplicated gift's photos, copied onto the new gift
 
 
 def read_form(form: FormData) -> ParsedForm:
@@ -112,13 +113,18 @@ def read_form(form: FormData) -> ParsedForm:
             "status": form.get("status") or "bought",
             "order_url": (form.get("order_url") or "").strip(),
             "notes": (form.get("notes") or "").strip(),
+            "each": form.get("split") == "each",
         },
         photo_id=form.get("photo_id") or None,
+        copy_photos=form.getlist("copy_photo"),
     )
 
 
-def gift_fields(session: Session, repo: GiftRepo, parsed: ParsedForm) -> dict:
-    """Validated Gift column values. Raises FormError."""
+def gift_fields(session: Session, repo: GiftRepo, parsed: ParsedForm,
+                recipients: list[str] | None = None) -> dict:
+    """Validated Gift column values. Raises FormError.
+
+    recipients: these chip keys instead of the form's (one gift of "One each")."""
     values = parsed.values
     occasion_id = None
     if values["occasion_id"]:
@@ -132,8 +138,8 @@ def gift_fields(session: Session, repo: GiftRepo, parsed: ParsedForm) -> dict:
     if parsed.photo_id and not repo.photo_visible(parsed.photo_id):
         raise FormError("That photo is no longer available; please take it again")
     return {
-        **_resolve_recipient(session, values["recipients"], values["group_name"],
-                             values["new_person"], repo.viewer_id),
+        **_resolve_recipient(session, values["recipients"] if recipients is None else recipients,
+                             values["group_name"], values["new_person"], repo.viewer_id),
         "cost_cents": parse_price(values["price"]),
         "occasion_id": occasion_id,
         "title": values["title"] or None,
@@ -161,37 +167,56 @@ def parse_order_url(text: str) -> str | None:
 # --- add ---------------------------------------------------------------------------
 
 def render_new(request: Request, session: Session, repo: GiftRepo, *, values=None,
-               error=None, status_code=200, photo_id=None):
+               error=None, status_code=200, photo_id=None, copy_photos=()):
     context = add_form_context(session, repo, values)
-    context.update(error=error, photo_id=photo_id, standalone=True)
+    context.update(error=error, photo_id=photo_id, standalone=True,
+                   copy_photos=[p for p in copy_photos if repo.photo_visible(p)])
     return templates.TemplateResponse(request, "gift_new.html", context,
                                       status_code=status_code)
 
 
 @router.get("/gifts/new", response_class=HTMLResponse)
-def new_gift(request: Request, photo: str | None = None,
+def new_gift(request: Request, photo: str | None = None, copy: int | None = None,
              session: Session = Depends(db_session), repo: GiftRepo = Depends(gift_repo)):
+    """copy=<gift id>: Duplicate. Everything but who it's for, photos included."""
     photo_id = photo if photo and repo.photo_visible(photo) else None
-    return render_new(request, session, repo, photo_id=photo_id)
+    if copy is None:
+        return render_new(request, session, repo, photo_id=photo_id)
+    original = visible_gift(repo, copy)
+    values = {**values_from_gift(original), "recipients": []}
+    return render_new(request, session, repo, values=values,
+                      copy_photos=[p.id for p in original.photos])
 
 
 @router.post("/gifts")
 async def create_gift(request: Request, session: Session = Depends(db_session),
-                      repo: GiftRepo = Depends(gift_repo)):
+                      repo: GiftRepo = Depends(gift_repo),
+                      store: PhotoStore = Depends(photo_store)):
     parsed = read_form(await request.form())
+    keys = parsed.values["recipients"]
+    # "One each": a gift per picked chip, at full price, rather than one for them all.
+    split = [[key] for key in keys] if parsed.values["each"] and len(keys) > 1 else [None]
     try:
-        gift = repo.create(**gift_fields(session, repo, parsed))
-        if parsed.photo_id:
-            repo.attach_photo(gift.id, parsed.photo_id)
+        all_fields = [gift_fields(session, repo, parsed, recipients) for recipients in split]
+        gift_ids = []
+        for i, fields in enumerate(all_fields):
+            # The first gift takes the new upload; every other photo is a copy.
+            photos = [parsed.photo_id] if parsed.photo_id and i == 0 else []
+            if parsed.photo_id and i > 0:
+                photos.append(repo.copy_photo(parsed.photo_id, store))
+            photos += [repo.copy_photo(p, store) for p in parsed.copy_photos]
+            gift_ids.append(repo.create(photo_ids=photos, **fields).id)
         session.commit()
     except (FormError, ValueError) as exc:
         session.rollback()
         return render_new(request, session, repo, values=parsed.values, error=str(exc),
-                          status_code=422, photo_id=parsed.photo_id)
-    gift_id = gift.id
-    if repo.get(gift_id) is None:  # for the viewer (Me, or a group they're in)
+                          status_code=422, photo_id=parsed.photo_id,
+                          copy_photos=parsed.copy_photos)
+    if len(gift_ids) > 1:
+        return RedirectResponse(f"/?saved_many={len(gift_ids)}", status_code=303)
+    if repo.get(gift_ids[0]) is None:  # for the viewer (Me, or a group they're in)
         return RedirectResponse("/?for_me=1", status_code=303)
-    return RedirectResponse(f"/?saved={gift_id}", status_code=303)
+    return RedirectResponse(f"/?saved={gift_ids[0]}", status_code=303)
 
 
 # --- view / edit / delete --------------------------------------------------------------

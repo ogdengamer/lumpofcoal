@@ -114,6 +114,16 @@ class PhotoStore:
             tmp.write_bytes(data)
             os.replace(tmp, final)  # atomic: never serve a half-written file
 
+    def copy(self, photo_id: str, new_id: str) -> None:
+        """Copies are separate files, not shared links: a photo is only visible
+        while every gift using it is (visibility.py), so sharing one between
+        copies would hide it from all of them once one copy is for you."""
+        for size in self.SIZES:
+            final = self.path(new_id, size)
+            tmp = final.with_suffix(".tmp")
+            tmp.write_bytes(self.path(photo_id, size).read_bytes())
+            os.replace(tmp, final)
+
     def delete(self, photo_id: str) -> None:
         for size in self.SIZES:
             self.path(photo_id, size).unlink(missing_ok=True)

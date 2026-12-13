@@ -89,9 +89,18 @@ class GiftRepo:
 
     # --- writes ----------------------------------------------------------
 
-    def create(self, **fields) -> Gift:
+    def create(self, photo_ids: tuple[str, ...] | list[str] = (), **fields) -> Gift:
+        """A new gift, with photos the viewer can see. Photos go in here rather
+        than through attach_photo, which needs a visible gift: a gift for the
+        viewer is hidden from them the moment it exists."""
+        if not all(self.photo_visible(p) for p in photo_ids):
+            raise ValueError("That photo is no longer available; please take it again")
         gift = Gift(created_by_id=self.viewer_id, **fields)
         self.session.add(gift)
+        self.session.flush()
+        for position, photo_id in enumerate(dict.fromkeys(photo_ids)):
+            self.session.execute(gift_photos.insert().values(
+                gift_id=gift.id, photo_id=photo_id, position=position))
         self.session.flush()
         return gift
 
@@ -130,6 +139,16 @@ class GiftRepo:
         self.session.add(photo)
         self.session.flush()
         return photo
+
+    def copy_photo(self, photo_id: str, store) -> str:
+        """A new photo with the same picture, for a copy of a gift (PhotoStore.copy
+        says why it isn't shared). Raises ValueError if the viewer can't see it."""
+        if not self.photo_visible(photo_id):
+            raise ValueError("That photo is no longer available; please take it again")
+        new_id = store.new_id()
+        store.copy(photo_id, new_id)
+        self.add_photo(new_id)
+        return new_id
 
     def attach_photo(self, gift_id: int, photo_id: str) -> bool:
         """Attach a photo the viewer can see to a gift the viewer can see."""

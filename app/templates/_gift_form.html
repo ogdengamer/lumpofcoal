@@ -40,10 +40,22 @@
     </div>
   {% endif %}
 
+  {% if copy_photos %}
+    {#- Duplicate: the original's photos, copied onto the new gift when it's saved. -#}
+    <div class="copy-photos">
+      {% for photo_id in copy_photos %}
+        <label class="copy-photo">
+          <img src="/photos/{{ photo_id }}/thumb" alt="Photo {{ loop.index }} from the original">
+          <span><input type="checkbox" name="copy_photo" value="{{ photo_id }}" checked> Keep</span>
+        </label>
+      {% endfor %}
+    </div>
+  {% endif %}
+
   <div class="photo-slot">
     <img data-preview alt="" {% if photo_id %}src="/photos/{{ photo_id }}/thumb"{% else %}hidden{% endif %}>
     <div class="photo-buttons">
-      <label class="btn" for="{{ fid }}-camera">{{ "Add photo" if existing_photos else "Camera" }}</label>
+      <label class="btn" for="{{ fid }}-camera">{{ "Add photo" if existing_photos or copy_photos else "Camera" }}</label>
       <label class="btn" for="{{ fid }}-gallery">Gallery</label>
     </div>
     <p class="photo-status" data-photo-status aria-live="polite"></p>
@@ -86,6 +98,13 @@
       <span data-hint-text></span>
       <button type="button" class="link" data-use-group>Count it for the group</button>
     </p>
+    {% if fid != "edit" %}
+      {#- Several picked on a new gift: bought one each, or one gift they share. -#}
+      <div class="split" data-split {% if (form.recipients or [])|length < 2 %}hidden{% endif %}>
+        <label class="check"><input type="radio" name="split" value="together" {% if not form.each %}checked{% endif %}> One gift for all of them</label>
+        <label class="check"><input type="radio" name="split" value="each" {% if form.each %}checked{% endif %}> One each</label>
+      </div>
+    {% endif %}
     <label class="group-name" data-group-name hidden>
       Save these people as a group <span class="muted">(optional)</span>
       <input name="group_name" value="{{ form.group_name or '' }}" placeholder="e.g. The Twins"
