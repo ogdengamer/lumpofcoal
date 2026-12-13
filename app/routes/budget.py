@@ -24,7 +24,8 @@ def dashboard(request: Request, occasion: int | None = None,
     chosen = session.get(Occasion, occasion) if occasion else None
     chosen = chosen or budget.next_occasion(session, today)
     occasions = list(session.scalars(select(Occasion).join(OccasionType)
-                                     .order_by(Occasion.year, OccasionType.name)))
+                                     .order_by(Occasion.year.is_(None), Occasion.year,
+                                               OccasionType.name)))
     context = add_form_context(session, repo)
     context.update(
         occasion=chosen,

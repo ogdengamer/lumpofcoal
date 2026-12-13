@@ -232,6 +232,9 @@ def occasion_type_fields(session: Session, form, type_id: int | None = None) -> 
                                                  OccasionType.id != (type_id or 0))):
         raise FormError(f"There's already an occasion called {name}")
     date_rule = form.get("date_rule") or "none"
+    yearly = date_rule != ONGOING  # "Ongoing": no set date and no year
+    if not yearly:
+        date_rule = "none"
     if date_rule not in DATE_RULES:
         raise FormError("Unknown date rule")
     month = day = None
@@ -239,4 +242,7 @@ def occasion_type_fields(session: Session, form, type_id: int | None = None) -> 
         month, day = parse_birthday(form.get("month"), form.get("day"), what="A fixed date")
         if month is None:
             raise FormError("A fixed date needs a month and a day")
-    return {"name": name, "date_rule": date_rule, "month": month, "day": day}
+    return {"name": name, "date_rule": date_rule, "month": month, "day": day, "yearly": yearly}
+
+
+ONGOING = "ongoing"  # the form's "Ongoing, no year" choice (date_rule none, not yearly)

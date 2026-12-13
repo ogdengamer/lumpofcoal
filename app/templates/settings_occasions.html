@@ -6,7 +6,9 @@
     <option value="fixed" {% if t and t.date_rule == "fixed" %}selected{% endif %}>Same date every year</option>
     <option value="easter" {% if t and t.date_rule == "easter" %}selected{% endif %}>Easter Sunday</option>
     {% if t and t.date_rule == "birthday" %}<option value="birthday" selected>Each person's birthday</option>{% endif %}
-    <option value="none" {% if not t or t.date_rule == "none" %}selected{% endif %}>No set date</option>
+    {#- Yearly or not is picked when adding (switching would merge or split gifts). -#}
+    {% if not t or t.yearly %}<option value="none" {% if not t or t.date_rule == "none" %}selected{% endif %}>No set date</option>{% endif %}
+    {% if not t or not t.yearly %}<option value="ongoing" {% if t %}selected{% endif %}>Ongoing, no year</option>{% endif %}
   </select>
   <span class="birthday" data-fixed-date data-pair="required">
     <select name="month" aria-label="Month">
@@ -17,7 +19,9 @@
   </span>
 {%- endmacro %}
 {% block settings %}
-  <p class="muted intro">Each occasion gets a "Christmas 2026"-style entry for this year and next, automatically.</p>
+  <p class="muted intro">Each occasion gets a "Christmas 2026"-style entry for this year and next,
+    automatically. <b>Ongoing, no year</b> makes just one, for gifts not tied to a year (say,
+    "Open" for things bought before you know who they're for). It can't be changed later.</p>
   <section class="settings-section">
     <form class="settings-row occasion-row add-row" method="post" action="/settings/occasions">
       {{ type_inputs() }}

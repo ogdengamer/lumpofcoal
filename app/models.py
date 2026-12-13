@@ -112,6 +112,9 @@ class OccasionType(Base):
     date_rule: Mapped[str] = mapped_column(String(10), default="none")
     month: Mapped[int | None]
     day: Mapped[int | None]
+    # False: one ongoing occasion with no year ("Open"), instead of one per year.
+    # Only for types with no set date; chosen when the type is added.
+    yearly: Mapped[bool] = mapped_column(default=True, server_default="1")
 
 
 class Occasion(Base):
@@ -120,13 +123,13 @@ class Occasion(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     type_id: Mapped[int] = mapped_column(ForeignKey("occasion_types.id"))
-    year: Mapped[int]
+    year: Mapped[int | None]  # None for an occasion type that isn't yearly
 
     type: Mapped[OccasionType] = relationship()
 
     @property
     def name(self) -> str:
-        return f"{self.type.name} {self.year}"
+        return self.type.name if self.year is None else f"{self.type.name} {self.year}"
 
 
 class Photo(Base):
