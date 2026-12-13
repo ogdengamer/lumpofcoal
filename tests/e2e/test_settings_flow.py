@@ -145,3 +145,16 @@ def test_add_a_person_from_the_top_and_land_on_them(page):
     zora = person_row(page, "Zora")
     expect(zora).to_be_in_viewport()  # last A to Z, so the page jumped down to her
     assert zora.evaluate("el => el.matches(':target')")
+
+
+def test_add_an_ongoing_occasion_with_no_year(page):
+    page.goto("/settings/occasions")
+    add = page.locator(".occasion-row.add-row")
+    add.locator("input[name=name]").fill("Open")
+    add.locator("select[name=date_rule]").select_option("ongoing")
+    expect(add.locator("[data-fixed-date]")).to_be_hidden()
+    add.get_by_role("button", name="Add").tap()
+    expect(page.locator(".toast")).to_have_text("Added.")
+    page.goto("/gifts/new")
+    options = page.locator("main [data-occasion] option").all_inner_texts()
+    assert options[-1] == "Open" and "Open 2026" not in options

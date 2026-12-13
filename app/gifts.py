@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import BudgetRule, Group, Occasion, OccasionType, Person, Relation
@@ -177,10 +177,11 @@ def _unique_group_name(session: Session, name: str, current: Group | None = None
 # --- occasions -------------------------------------------------------------
 
 def ensure_occasions(session: Session, today: date) -> None:
-    """Every occasion type has an occasion for this year and next."""
+    """Every occasion type has an occasion for this year and next, or a single
+    one with no year if it isn't yearly."""
     existing = {(o.type_id, o.year) for o in session.scalars(select(Occasion))}
     for occasion_type in session.scalars(select(OccasionType)):
-        for year in (today.year, today.year + 1):
+        for year in (today.year, today.year + 1) if occasion_type.yearly else (None,):
             if (occasion_type.id, year) not in existing:
                 session.add(Occasion(type=occasion_type, year=year))
     session.commit()
@@ -197,9 +198,10 @@ def default_occasion(session: Session, repo: GiftRepo, today: date) -> Occasion 
 
 
 def occasion_choices(session: Session, today: date) -> list[Occasion]:
-    """Occasions from last year on, soonest year first."""
-    stmt = (select(Occasion).join(OccasionType).where(Occasion.year >= today.year - 1)
-            .order_by(Occasion.year, OccasionType.name))
+    """Occasions from last year on, soonest year first, then those with no year."""
+    stmt = (select(Occasion).join(OccasionType)
+            .where(or_(Occasion.year >= today.year - 1, Occasion.year.is_(None)))
+            .order_by(Occasion.year.is_(None), Occasion.year, OccasionType.name))
     return list(session.scalars(stmt))
 
 

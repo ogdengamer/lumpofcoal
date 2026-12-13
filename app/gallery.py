@@ -97,6 +97,7 @@ def filter_options(session: Session, viewer_id: int) -> dict:
         "relations": manage.relations(session),
         "groups": list(session.scalars(select(Group).where(~Group.ad_hoc).order_by(Group.name))),
         "occasions": list(session.scalars(select(Occasion).join(OccasionType)
-                                          .order_by(Occasion.year.desc(), OccasionType.name))),
+                                          .order_by(Occasion.year.is_(None), Occasion.year.desc(),
+                                                    OccasionType.name))),
         "statuses": STATUSES,
     }

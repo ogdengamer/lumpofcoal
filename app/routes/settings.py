@@ -346,7 +346,7 @@ async def add_occasion_type(request: Request, session: Session = Depends(db_sess
             raise FormError("There's already a Birthday occasion")
         occasion_type = added(session, OccasionType(**fields))
         session.flush()
-        ensure_occasions(session, date.today())  # "Anniversary 2026" and 2027 exist at once
+        ensure_occasions(session, date.today())  # "Anniversary 2026" and 2027 (or "Open") at once
         return occasion_type
 
     return attempt(request, "occasions", session, repo.viewer_id, "added", action,
@@ -367,6 +367,11 @@ async def update_occasion_type(request: Request, type_id: int,
                             "it can be renamed but not re-dated")
         if fields["date_rule"] == "birthday" and occasion_type.date_rule != "birthday":
             raise FormError("Only the Birthday occasion uses people's birthdays")
+        if fields["yearly"] != occasion_type.yearly:
+            # Its gifts are filed under "Just Because 2026" or under one yearless
+            # occasion; switching would mean merging or splitting them.
+            raise FormError("Whether an occasion has a year is set when it's added. "
+                            "Add a new one instead.")
         for key, value in fields.items():
             setattr(occasion_type, key, value)
 
