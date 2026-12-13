@@ -203,7 +203,8 @@ input, select, textarea {
 .person-row.inactive > input[name=name] { color: var(--muted); text-decoration: line-through; }
 .check { display: flex; align-items: center; gap: 6px; flex: none; }
 .check input { width: auto; }
-.add-row { border-bottom: 0; }
+/* Add rows sit above their list (long lists would hide them at the bottom). */
+.settings-row.add-row { border-bottom: 2px solid var(--line); margin-bottom: 4px; }
 .group-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
 .group-title { font-weight: 600; }
 .row-actions { display: flex; gap: 8px; align-items: center; }
@@ -265,7 +266,9 @@ a.brow:hover { background: var(--surface); }
 .row-status { font-size: .8rem; min-width: 4.5em; color: var(--muted); }
 .row-status.ok { color: var(--ok); }
 .row-status.error { color: #dc2626; font-weight: 600; }
-.person-row:target, .settings-row:target { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+/* The row just added or moved (the page jumps to it). */
+.person-row:target, .settings-row:target, .group-card:target { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+:target { scroll-margin-top: 80px; }
 
 /* Needs attention */
 .attention-banner {

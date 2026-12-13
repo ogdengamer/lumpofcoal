@@ -131,3 +131,17 @@ def test_new_relation_from_a_persons_row(page):
     expect(row.locator("[data-new-relation]")).to_be_hidden()
     page.goto("/settings/relations")
     expect(page.locator('.settings-row:not(.add-row) input[name="name"]').last).to_have_value("Daughter-in-law")
+
+
+# --- Add at the top ------------------------------------------------------------------------
+
+def test_add_a_person_from_the_top_and_land_on_them(page):
+    page.goto("/settings/people")
+    add = page.locator(".person-row.add-row")
+    expect(add).to_be_in_viewport()  # no scrolling past everyone to find it
+    add.locator("input[name=name]").fill("Zora")
+    add.get_by_role("button", name="Add").tap()
+    expect(page.locator(".toast")).to_have_text("Added.")
+    zora = person_row(page, "Zora")
+    expect(zora).to_be_in_viewport()  # last A to Z, so the page jumped down to her
+    assert zora.evaluate("el => el.matches(':target')")

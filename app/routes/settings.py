@@ -35,8 +35,9 @@ TABS = {"budgets": "Budgets", "people": "People", "relations": "Relations", "gro
         "occasions": "Occasions", "users": "App users", "backups": "Backups"}
 
 
-def done(tab: str, notice: str) -> RedirectResponse:
-    return RedirectResponse(f"/settings/{tab}?done={notice}", status_code=303)
+def done(tab: str, notice: str, anchor: str = "") -> RedirectResponse:
+    return RedirectResponse(f"/settings/{tab}?done={notice}{'#' + anchor if anchor else ''}",
+                            status_code=303)
 
 
 def people_and_relations(session: Session) -> tuple[list[Person], list[Relation]]:
@@ -116,21 +117,31 @@ def render(request: Request, tab: str, session: Session, viewer_id: int, *,
                                       status_code=422 if error else 200)
 
 
-def attempt(request: Request, tab: str, session: Session, viewer_id: int, notice: str, action):
+def attempt(request: Request, tab: str, session: Session, viewer_id: int, notice: str, action,
+            anchor: str = ""):
     """Run action(); commit and redirect, or roll back and show the error.
 
     Rows save as you go (add.js posts them with X-Autosave); those get a small
-    JSON answer instead of a page."""
+    JSON answer instead of a page. With anchor, action returns the row it added
+    and the page jumps to it ("person" -> #person-12): the Add row is at the top,
+    and the new row can land anywhere in a long list."""
     autosave = request.headers.get("x-autosave") == "1"
     try:
-        action()
+        added = action()
+        session.flush()
+        target = f"{anchor}-{added.id}" if anchor and added is not None else ""
         session.commit()
     except FormError as exc:
         session.rollback()
         if autosave:
             return JSONResponse({"error": str(exc)}, status_code=422)
         return render(request, tab, session, viewer_id, error=str(exc))
-    return JSONResponse({"ok": True}) if autosave else done(tab, notice)
+    return JSONResponse({"ok": True}) if autosave else done(tab, notice, target)
+
+
+def added(session: Session, row):
+    session.add(row)
+    return row
 
 
 @router.get("", include_in_schema=False)
@@ -206,7 +217,8 @@ async def add_person(request: Request, session: Session = Depends(db_session),
                      repo: GiftRepo = Depends(gift_repo)):
     form = await request.form()
     return attempt(request, "people", session, repo.viewer_id, "added",
-                   lambda: session.add(Person(**manage.person_fields(session, form))))
+                   lambda: added(session, Person(**manage.person_fields(session, form))),
+                   anchor="person")
 
 
 @router.post("/people/{person_id}")
@@ -230,7 +242,8 @@ async def add_relation(request: Request, session: Session = Depends(db_session),
                        repo: GiftRepo = Depends(gift_repo)):
     form = await request.form()
     return attempt(request, "relations", session, repo.viewer_id, "added",
-                   lambda: session.add(manage.new_relation(session, manage.relation_name(session, form))))
+                   lambda: added(session, manage.new_relation(session, manage.relation_name(session, form))),
+                   anchor="relation")
 
 
 @router.post("/relations/{relation_id}")
@@ -279,9 +292,9 @@ async def add_group(request: Request, session: Session = Depends(db_session),
 
     def action():
         name, members = manage.group_fields(session, form)
-        session.add(Group(name=name, members=members))
+        return added(session, Group(name=name, members=members))
 
-    return attempt(request, "groups", session, repo.viewer_id, "added", action)
+    return attempt(request, "groups", session, repo.viewer_id, "added", action, anchor="group")
 
 
 @router.post("/groups/{group_id}")
@@ -331,11 +344,13 @@ async def add_occasion_type(request: Request, session: Session = Depends(db_sess
         fields = manage.occasion_type_fields(session, form)
         if fields["date_rule"] == "birthday":
             raise FormError("There's already a Birthday occasion")
-        session.add(OccasionType(**fields))
+        occasion_type = added(session, OccasionType(**fields))
         session.flush()
         ensure_occasions(session, date.today())  # "Anniversary 2026" and 2027 exist at once
+        return occasion_type
 
-    return attempt(request, "occasions", session, repo.viewer_id, "added", action)
+    return attempt(request, "occasions", session, repo.viewer_id, "added", action,
+                   anchor="occasion")
 
 
 @router.post("/occasions/{type_id}")
