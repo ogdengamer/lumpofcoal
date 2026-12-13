@@ -6,6 +6,11 @@
       Saved {{ saved.title or "gift" }}{% if saved.recipients %} for {{ saved.recipients|map(attribute="name")|join(", ") }}{% endif %}.
       {% if not edited %}<label class="link" for="fab-camera">Add another</label>{% endif %}
     </p>
+  {% elif saved_many %}
+    <p class="toast" role="status">
+      Saved {{ saved_many }} gifts, one each.
+      <label class="link" for="fab-camera">Add another</label>
+    </p>
   {% elif for_me %}
     <p class="toast" role="status">Saved. It's for you, so it's hidden from you now.</p>
   {% elif deleted %}

@@ -59,7 +59,13 @@ h1, h2, .toast, .card .title, .card .muted { overflow-wrap: anywhere; }
 .photo-slot { display: grid; gap: 8px; justify-items: start; }
 .photo-slot img { width: 100%; max-height: 26dvh; object-fit: contain; border-radius: var(--radius); background: var(--chip); }
 .photo-buttons { display: flex; gap: 8px; }
+.copy-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.copy-photo { display: grid; gap: 4px; justify-items: center; font-size: .85rem; }
+.copy-photo img { width: 96px; height: 96px; object-fit: cover; border-radius: var(--radius); background: var(--chip); }
+.copy-photo input { width: auto; }
+.split { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .btn { border: 1px solid var(--line); background: var(--surface); padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+a.btn { display: inline-block; text-decoration: none; color: var(--text); }
 .photo-status { margin: 0; color: var(--muted); font-size: .9rem; min-height: 1.2em; }
 
 .chips { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }

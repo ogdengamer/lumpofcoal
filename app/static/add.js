@@ -195,6 +195,7 @@ function initGiftForm(form) {
   const source = $("[data-source]");
   const hint = $("[data-group-hint]");
   const groupName = $("[data-group-name]");
+  const split = $("[data-split]");
   const hints = JSON.parse(form.dataset.hints || "{}");
   const chips = () => [...form.querySelectorAll('input[name="recipients"]')];
 
@@ -342,8 +343,12 @@ function initGiftForm(form) {
     const checked = chips().filter((c) => c.checked);
     const people = checked.filter((c) => c.dataset.kind === "person");
 
-    // Several people chosen: offer to name them as a group.
-    groupName.hidden = !(checked.length > 1);
+    // Several chosen: on a new gift, one each or one for them all; a gift
+    // for them all can be saved as a named group.
+    const several = checked.length > 1;
+    const each = split && split.querySelector('[value="each"]').checked;
+    if (split) split.hidden = !several;
+    groupName.hidden = !several || each;
 
     // One person chosen who's in a group budget for this occasion type.
     const typeId = Number(occasion.selectedOptions[0]?.dataset.type);
@@ -360,6 +365,7 @@ function initGiftForm(form) {
   }
 
   occasion.addEventListener("change", refresh);
+  split?.addEventListener("change", refresh);
   refresh();
 
   // --- source --------------------------------------------------------------

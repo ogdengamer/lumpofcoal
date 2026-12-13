@@ -340,3 +340,45 @@ def test_a_gift_for_someone_else_does_not_ask(page, ids):
     page.locator("main [data-save]").tap()
     expect(page.locator(".toast")).to_contain_text("Saved gift for Emma")
     assert asked == []
+
+
+# --- several of the same ----------------------------------------------------------------
+
+def test_one_each_for_several_people(page, ids):
+    page.goto("/gifts/new")
+    form = page.locator("main .gift-form")
+    split = form.locator("[data-split]")
+    chip(page, "Emma", scope="main").tap()
+    expect(split).to_be_hidden()  # one person: nothing to choose
+    for name in ("Elsa", "Shay"):
+        chip(page, name, scope="main").tap()
+    expect(split).to_be_visible()
+    expect(form.locator("[data-group-name]")).to_be_visible()  # "for all of them" by default
+    split.get_by_text("One each").tap()
+    expect(form.locator("[data-group-name]")).to_be_hidden()  # no group for separate gifts
+    form.locator("[name=title]").fill("Fidget")
+    form.locator("[name=price]").fill("15")
+    form.locator("[data-save]").tap()
+    expect(page.locator(".toast")).to_contain_text("Saved 3 gifts")
+    expect(page.locator(".card", has_text="Fidget")).to_have_count(3)
+
+
+def test_duplicate_from_the_gift_page(page, ids):
+    page.goto("/")
+    take_photo(page)
+    expect(page.locator("#add-dialog [data-photo-id]")).not_to_have_value("", timeout=10_000)
+    chip(page, "Emma").tap()
+    page.keyboard.type("6")
+    page.locator("#add-dialog [name=title]").fill("Kite")
+    page.locator("#add-dialog [data-save]").tap()
+    card(page, "Kite").tap()
+
+    page.get_by_role("link", name="Duplicate").tap()
+    form = page.locator("main .gift-form")
+    expect(form.locator("[name=title]")).to_have_value("Kite")
+    expect(form.locator("[name=price]")).to_have_value("6")
+    expect(form.locator(".copy-photo img")).to_be_visible()
+    chip(page, "Elsa", scope="main").tap()
+    form.locator("[data-save]").tap()
+    expect(page.locator(".toast")).to_contain_text("Saved Kite for Elsa")
+    expect(page.locator(".card", has_text="Kite").locator("img")).to_have_count(2)
