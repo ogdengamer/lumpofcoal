@@ -19,15 +19,15 @@
 {% block settings %}
   <p class="muted intro">Each occasion gets a "Christmas 2026"-style entry for this year and next, automatically.</p>
   <section class="settings-section">
-    {% for t in occasion_types %}
-      <form class="settings-row occasion-row" method="post" action="/settings/occasions/{{ t.id }}" data-autosave>
-        {{ type_inputs(t) }}
-        <span class="row-actions"><noscript><button type="submit" class="btn">Save</button></noscript><span class="row-status" data-row-status aria-live="polite"></span></span>
-      </form>
-    {% endfor %}
     <form class="settings-row occasion-row add-row" method="post" action="/settings/occasions">
       {{ type_inputs() }}
       <span class="row-actions"><button type="submit" class="btn">Add</button></span>
     </form>
+    {% for t in occasion_types %}
+      <form class="settings-row occasion-row" id="occasion-{{ t.id }}" method="post" action="/settings/occasions/{{ t.id }}" data-autosave>
+        {{ type_inputs(t) }}
+        <span class="row-actions"><noscript><button type="submit" class="btn">Save</button></noscript><span class="row-status" data-row-status aria-live="polite"></span></span>
+      </form>
+    {% endfor %}
   </section>
 {% endblock %}

@@ -207,8 +207,8 @@ def test_add_person_with_birthday(clients):
     abel, _ = clients
     resp = post(abel, "/settings/people", name="Dani", relation_id=relation_id(abel, "Friend"),
                 birthday_month="2", birthday_day="29", notes="Loves tea", active="1")
-    assert resp.headers["location"] == "/settings/people?done=added"
     dani = person(abel, "Dani")
+    assert resp.headers["location"] == f"/settings/people?done=added#person-{dani.id}"
     assert (dani.birthday_month, dani.birthday_day, dani.notes, dani.active) == (2, 29, "Loves tea", True)
 
 
@@ -344,7 +344,7 @@ def test_relations_have_their_own_tab(clients):
     people = abel.get("/settings/people").text
     assert "Add relation" not in people and 'href="/settings/relations"' in people
     assert post(abel, "/settings/relations", name="Cousin").headers["location"] == \
-        "/settings/relations?done=added"
+        f"/settings/relations?done=added#relation-{relation_id(abel, 'Cousin')}"
 
 
 def test_new_relation_from_a_persons_row(clients, ids):
@@ -427,3 +427,28 @@ def test_upgrade_keeps_the_existing_order(tmp_path):
     with engine.connect() as conn:
         assert conn.execute(text("SELECT name FROM relations ORDER BY position")).scalars().all() \
             == ["Spouse", "Kid", "Cousin"]
+
+
+@pytest.mark.parametrize("tab, list_row", [
+    ("people", 'id="person-'), ("relations", 'id="relation-'),
+    ("groups", 'id="group-'), ("occasions", 'id="occasion-'),
+])
+def test_add_row_is_above_the_list(clients, tab, list_row):
+    """Long lists used to push Add to the bottom of the page."""
+    html = clients[0].get(f"/settings/{tab}").text
+    assert html.index("add-row") < html.index(list_row)
+
+
+def test_adding_jumps_to_the_new_group_and_occasion(clients, ids):
+    abel, _ = clients
+    resp = post(abel, "/settings/groups", name="Cousins",
+                members=[str(ids["Hazel"]), str(ids["Sage"])])
+    with db(abel) as s:
+        group_id = s.scalar(select(Group.id).where(Group.name == "Cousins"))
+    assert resp.headers["location"] == f"/settings/groups?done=added#group-{group_id}"
+    assert f'id="group-{group_id}"' in abel.get("/settings/groups").text
+
+    resp = post(abel, "/settings/occasions", name="Anniversary", date_rule="none")
+    anniversary = type_id(abel, "Anniversary")
+    assert resp.headers["location"] == f"/settings/occasions?done=added#occasion-{anniversary}"
+    assert f'id="occasion-{anniversary}"' in abel.get("/settings/occasions").text

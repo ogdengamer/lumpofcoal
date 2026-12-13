@@ -30,6 +30,12 @@
     <div class="person-row column-heads muted small-text" aria-hidden="true">
       <span>Name</span><span>Relation</span><span>Birthday</span><span>Notes</span><span></span><span></span>
     </div>
+    <form class="settings-row person-row add-row" method="post" action="/settings/people">
+      {{ person_inputs() }}
+      <input type="hidden" name="active" value="1">
+      <span class="status-cell"></span>
+      <span class="row-actions"><button type="submit" class="btn">Add</button></span>
+    </form>
     {% for p in people %}
       <form class="settings-row person-row {% if not p.active %}inactive{% endif %}" method="post" action="/settings/people/{{ p.id }}" id="person-{{ p.id }}" data-autosave>
         {{ person_inputs(p) }}
@@ -48,11 +54,5 @@
         <span class="row-actions"><noscript><button type="submit" class="btn">Save</button></noscript><span class="row-status" data-row-status aria-live="polite"></span></span>
       </form>
     {% endfor %}
-    <form class="settings-row person-row add-row" method="post" action="/settings/people">
-      {{ person_inputs() }}
-      <input type="hidden" name="active" value="1">
-      <span class="status-cell"></span>
-      <span class="row-actions"><button type="submit" class="btn">Add</button></span>
-    </form>
   </section>
 {% endblock %}
